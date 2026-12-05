@@ -5,12 +5,15 @@ import android.bluetooth.*
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import androidx.compose.runtime.*
+import kotlin.math.roundToInt
 
 /**
  * All Bluetooth sending happens on one background thread ("hid-io"), never on the UI thread.
- * Continuous input (mouse movement, scroll, sticks) is coalesced and sent at ~80 Hz so a slow
- * Bluetooth stack can't back up and stall the touch handling.
+ * Continuous input (mouse movement, scroll, sticks) is coalesced and sent on an adaptive tick:
+ * if the phone's Bluetooth stack is slow, the tick stretches so reports never queue up and the
+ * cursor stays live instead of lagging behind.
  */
 @SuppressLint("MissingPermission")
 class HidController(private val ctx: Context) {
@@ -22,13 +25,20 @@ class HidController(private val ctx: Context) {
 
     private val thread = HandlerThread("hid-io").apply { start() }
     private val io = Handler(thread.looper)
-    private val tick = 12L
+    private val main = Handler(Looper.getMainLooper())
+
+    // adaptive pacing (io thread only)
+    private var tick = 14L
+    private var emaMs = 0f
+    private var lastUiPost = 0L
 
     var status by mutableStateOf("Starting…")
     var connected by mutableStateOf(false)
     var hostAddress by mutableStateOf<String?>(null)
     var bonded by mutableStateOf(listOf<BluetoothDevice>())
     var mods by mutableIntStateOf(0)
+    /** Average time one Bluetooth report takes to hand off, in ms (shown in the header). */
+    var sendMs by mutableIntStateOf(0)
 
     fun start() {
         if (started) return
@@ -49,14 +59,19 @@ class HidController(private val ctx: Context) {
             "FluidPad", "Touchpad, keyboard & gamepad", "FluidStuffs",
             BluetoothHidDevice.SUBCLASS1_COMBO, HidDescriptor.BYTES
         )
-        hid?.registerApp(sdp, null, null, ctx.mainExecutor, object : BluetoothHidDevice.Callback() {
+        // Ask the stack for low-latency outgoing traffic (~11 ms) instead of its sleepy default.
+        val lowLatency = BluetoothHidDeviceAppQosSettings(
+            BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT, 800, 9, 0, 11250,
+            BluetoothHidDeviceAppQosSettings.MAX
+        )
+        hid?.registerApp(sdp, null, lowLatency, ctx.mainExecutor, object : BluetoothHidDevice.Callback() {
             override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
                 status = if (registered) "Ready — pair from laptop" else "Not registered"
             }
             override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
                 when (state) {
                     BluetoothProfile.STATE_CONNECTED -> { host = device; hostAddress = device.address; connected = true; status = "Connected · ${nameOf(device)}" }
-                    BluetoothProfile.STATE_DISCONNECTED -> { if (host == device) { host = null; hostAddress = null; connected = false }; status = "Disconnected" }
+                    BluetoothProfile.STATE_DISCONNECTED -> { if (host == device) { host = null; hostAddress = null; connected = false; sendMs = 0 }; status = "Disconnected" }
                 }
             }
         })
@@ -72,7 +87,16 @@ class HidController(private val ctx: Context) {
         thread.quitSafely()
     }
 
-    private fun send(id: Int, data: ByteArray) { val h = host ?: return; hid?.sendReport(h, id, data) }
+    private fun send(id: Int, data: ByteArray) {
+        val h = host ?: return
+        val t0 = System.nanoTime()
+        hid?.sendReport(h, id, data)
+        val ms = (System.nanoTime() - t0) / 1_000_000f
+        emaMs = emaMs * 0.8f + ms * 0.2f
+        tick = (emaMs * 1.5f).toLong().coerceIn(12L, 45L)
+        val now = System.currentTimeMillis()
+        if (now - lastUiPost > 700) { lastUiPost = now; val v = emaMs.roundToInt(); main.post { sendMs = v } }
+    }
 
     // ---------- Keyboard ----------
     private fun kb(m: Int, key: Int) { io.post { send(1, byteArrayOf(m.toByte(), 0, key.toByte(), 0, 0, 0, 0, 0)) } }

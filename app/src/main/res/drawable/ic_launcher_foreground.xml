@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- touchpad frame -->
+    <path
+        android:strokeWidth="3.4" android:strokeLineJoin="round" android:strokeColor="#FFE6B94D"
+        android:pathData="M42,32h24a10,10 0 0 1 10,10v24a10,10 0 0 1 -10,10H42a10,10 0 0 1 -10,-10V42a10,10 0 0 1 10,-10z" />
+    <!-- liquid drop -->
+    <path android:pathData="M54,40C54,40 44,51 44,58a10,10 0 0 0 20,0C64,51 54,40 54,40z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="40" android:endX="54" android:endY="68">
+                <item android:offset="0" android:color="#FFF7DE92" />
+                <item android:offset="1" android:color="#FFC99A2E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- highlight -->
+    <path android:fillColor="#66FFFFFF"
+        android:pathData="M49,57.5a1.8,3 0 1 0 3.6,0a1.8,3 0 1 0 -3.6,0z" />
+</vector>

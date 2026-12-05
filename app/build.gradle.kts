@@ -12,8 +12,8 @@ android {
         applicationId = "com.fluidstuffs.padhid"
         minSdk = 28          // BluetoothHidDevice needs API 28+
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
     }
     buildTypes {
         release {
@@ -31,7 +31,13 @@ android {
 }
 
 dependencies {
-    implementation(project(":iris-ui"))
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.animation)
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.2")   // HyperOS design system (Apache-2.0)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 }
