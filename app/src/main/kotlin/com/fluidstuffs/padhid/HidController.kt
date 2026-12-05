@@ -3,15 +3,26 @@ package com.fluidstuffs.padhid
 import android.annotation.SuppressLint
 import android.bluetooth.*
 import android.content.Context
+import android.os.Handler
+import android.os.HandlerThread
 import androidx.compose.runtime.*
 
+/**
+ * All Bluetooth sending happens on one background thread ("hid-io"), never on the UI thread.
+ * Continuous input (mouse movement, scroll, sticks) is coalesced and sent at ~80 Hz so a slow
+ * Bluetooth stack can't back up and stall the touch handling.
+ */
 @SuppressLint("MissingPermission")
 class HidController(private val ctx: Context) {
     private val adapter: BluetoothAdapter? =
         (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
     private var hid: BluetoothHidDevice? = null
-    private var host: BluetoothDevice? = null
+    @Volatile private var host: BluetoothDevice? = null
     private var started = false
+
+    private val thread = HandlerThread("hid-io").apply { start() }
+    private val io = Handler(thread.looper)
+    private val tick = 12L
 
     var status by mutableStateOf("Starting…")
     var connected by mutableStateOf(false)
@@ -54,36 +65,73 @@ class HidController(private val ctx: Context) {
     fun nameOf(d: BluetoothDevice): String = try { d.name ?: d.address } catch (e: SecurityException) { "Device" }
     fun refreshBonded() { bonded = try { adapter?.bondedDevices?.toList() ?: emptyList() } catch (e: SecurityException) { emptyList() } }
     fun connect(d: BluetoothDevice) { hid?.connect(d) }
-    fun stop() { try { hid?.unregisterApp() } catch (_: Exception) {}; adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid) }
+    fun stop() {
+        io.removeCallbacksAndMessages(null)
+        try { hid?.unregisterApp() } catch (_: Exception) {}
+        adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid)
+        thread.quitSafely()
+    }
 
-    private fun send(id: Int, data: ByteArray) { host?.let { hid?.sendReport(it, id, data) } }
+    private fun send(id: Int, data: ByteArray) { val h = host ?: return; hid?.sendReport(h, id, data) }
 
     // ---------- Keyboard ----------
-    private fun kb(key: Int) = send(1, byteArrayOf(mods.toByte(), 0, key.toByte(), 0, 0, 0, 0, 0))
-    fun toggleMod(bit: Int) { mods = mods xor bit; kb(0) }
-    fun keyDown(usage: Int) = kb(usage)
-    fun keyUp() { kb(0); if (mods != 0) { mods = 0; kb(0) } }
+    private fun kb(m: Int, key: Int) { io.post { send(1, byteArrayOf(m.toByte(), 0, key.toByte(), 0, 0, 0, 0, 0)) } }
+    fun toggleMod(bit: Int) { mods = mods xor bit; kb(mods, 0) }
+    fun keyDown(usage: Int) { kb(mods, usage) }
+    fun keyUp() { val m = mods; kb(m, 0); if (m != 0) { mods = 0; kb(0, 0) } }
 
-    // ---------- Mouse ----------
+    // ---------- Mouse (state lives on the io thread) ----------
     private var mBtn = 0
-    fun mouseMove(dx: Int, dy: Int, wheel: Int = 0) = send(2, byteArrayOf(
-        mBtn.toByte(), dx.coerceIn(-127, 127).toByte(), dy.coerceIn(-127, 127).toByte(), wheel.coerceIn(-127, 127).toByte()))
-    fun mouseButton(bit: Int, down: Boolean) { mBtn = if (down) mBtn or bit else mBtn and bit.inv(); mouseMove(0, 0) }
+    private var pdx = 0; private var pdy = 0; private var pw = 0
+    private var mScheduled = false
+
+    fun mouseMove(dx: Int, dy: Int, wheel: Int = 0) {
+        io.post { pdx += dx; pdy += dy; pw += wheel; scheduleMouse() }
+    }
+    private fun scheduleMouse() {
+        if (mScheduled) return
+        mScheduled = true
+        io.postDelayed({ mScheduled = false; flushMouse() }, tick)
+    }
+    private fun flushMouse() {
+        if (pdx == 0 && pdy == 0 && pw == 0) return
+        val x = pdx.coerceIn(-127, 127); val y = pdy.coerceIn(-127, 127); val w = pw.coerceIn(-127, 127)
+        pdx -= x; pdy -= y; pw -= w
+        send(2, byteArrayOf(mBtn.toByte(), x.toByte(), y.toByte(), w.toByte()))
+        if (pdx != 0 || pdy != 0 || pw != 0) scheduleMouse()
+    }
+    fun mouseButton(bit: Int, down: Boolean) {
+        io.post {
+            flushMouse()
+            mBtn = if (down) mBtn or bit else mBtn and bit.inv()
+            send(2, byteArrayOf(mBtn.toByte(), 0, 0, 0))
+        }
+    }
     fun click(bit: Int) { mouseButton(bit, true); mouseButton(bit, false) }
 
     // ---------- Gamepad ----------
     private var pBtn = 0; private var dpad = 0
     private val axes = ByteArray(4); private val trig = ByteArray(2)
-    private fun pad() {
+    private var pScheduled = false
+
+    private fun padNow() {
         val hat = when (dpad) { 1 -> 0; 3 -> 1; 2 -> 2; 6 -> 3; 4 -> 4; 12 -> 5; 8 -> 6; 9 -> 7; else -> 15 }
         send(3, byteArrayOf((pBtn and 0xFF).toByte(), ((pBtn shr 8) and 0xFF).toByte(), hat.toByte(),
             axes[0], axes[1], axes[2], axes[3], trig[0], trig[1]))
     }
-    fun padButton(bit: Int, down: Boolean) { pBtn = if (down) pBtn or (1 shl bit) else pBtn and (1 shl bit).inv(); pad() }
-    fun padDpad(bit: Int, down: Boolean) { dpad = if (down) dpad or bit else dpad and bit.inv(); pad() }
-    fun padStick(left: Boolean, x: Int, y: Int) {
-        val i = if (left) 0 else 2
-        axes[i] = x.coerceIn(-127, 127).toByte(); axes[i + 1] = y.coerceIn(-127, 127).toByte(); pad()
+    private fun schedulePad() {
+        if (pScheduled) return
+        pScheduled = true
+        io.postDelayed({ pScheduled = false; padNow() }, tick)
     }
-    fun padTrigger(left: Boolean, v: Int) { trig[if (left) 0 else 1] = v.toByte(); pad() }
+    fun padButton(bit: Int, down: Boolean) { io.post { pBtn = if (down) pBtn or (1 shl bit) else pBtn and (1 shl bit).inv(); padNow() } }
+    fun padDpad(bit: Int, down: Boolean) { io.post { dpad = if (down) dpad or bit else dpad and bit.inv(); padNow() } }
+    fun padStick(left: Boolean, x: Int, y: Int) {
+        io.post {
+            val i = if (left) 0 else 2
+            axes[i] = x.coerceIn(-127, 127).toByte(); axes[i + 1] = y.coerceIn(-127, 127).toByte()
+            schedulePad()
+        }
+    }
+    fun padTrigger(left: Boolean, v: Int) { io.post { trig[if (left) 0 else 1] = v.toByte(); padNow() } }
 }
