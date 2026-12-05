@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
     private var landscape by mutableStateOf(false)
     private val perms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { hid.start() }
 
-    private fun setLandscape(on: Boolean) {
+    private fun applyLandscape(on: Boolean) {
         landscape = on
         requestedOrientation =
             if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             FluidPadApp(
                 hid = hid,
                 landscape = landscape,
-                onLandscape = { setLandscape(it) },
+                onLandscape = { applyLandscape(it) },
                 onDiscoverable = {
                     startActivity(
                         Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
