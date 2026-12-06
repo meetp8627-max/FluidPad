@@ -1,4 +1,4 @@
-package com.fluidstuffs.padhid
+package com.padlink.app
 
 /** One composite HID device: ID 1 keyboard, ID 2 mouse, ID 3 gamepad. */
 object HidDescriptor {

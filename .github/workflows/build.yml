@@ -15,5 +15,5 @@ jobs:
       - run: bash ./gradlew --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: FluidPad-apk
+          name: PadLink-apk
           path: app/build/outputs/apk/debug/app-debug.apk

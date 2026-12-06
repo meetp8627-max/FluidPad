@@ -1,4 +1,4 @@
-package com.fluidstuffs.padhid
+package com.padlink.app
 
 import android.annotation.SuppressLint
 import android.bluetooth.*
@@ -35,6 +35,7 @@ class HidController(private val ctx: Context) {
     var status by mutableStateOf("Starting…")
     var connected by mutableStateOf(false)
     var hostAddress by mutableStateOf<String?>(null)
+    var hostName by mutableStateOf<String?>(null)
     var bonded by mutableStateOf(listOf<BluetoothDevice>())
     var mods by mutableIntStateOf(0)
     /** Average time one Bluetooth report takes to hand off, in ms (shown in the header). */
@@ -56,7 +57,7 @@ class HidController(private val ctx: Context) {
 
     private fun register() {
         val sdp = BluetoothHidDeviceAppSdpSettings(
-            "FluidPad", "Touchpad, keyboard & gamepad", "FluidStuffs",
+            "PadLink", "Trackpad, keyboard & gamepad", "PadLink",
             BluetoothHidDevice.SUBCLASS1_COMBO, HidDescriptor.BYTES
         )
         // Ask the stack for low-latency outgoing traffic (~11 ms) instead of its sleepy default.
@@ -70,8 +71,8 @@ class HidController(private val ctx: Context) {
             }
             override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) {
                 when (state) {
-                    BluetoothProfile.STATE_CONNECTED -> { host = device; hostAddress = device.address; connected = true; status = "Connected · ${nameOf(device)}" }
-                    BluetoothProfile.STATE_DISCONNECTED -> { if (host == device) { host = null; hostAddress = null; connected = false; sendMs = 0 }; status = "Disconnected" }
+                    BluetoothProfile.STATE_CONNECTED -> { host = device; hostAddress = device.address; hostName = nameOf(device); connected = true; status = "Connected · ${nameOf(device)}" }
+                    BluetoothProfile.STATE_DISCONNECTED -> { if (host == device) { host = null; hostAddress = null; hostName = null; connected = false; sendMs = 0 }; status = "Disconnected" }
                 }
             }
         })
@@ -102,6 +103,7 @@ class HidController(private val ctx: Context) {
     private fun kb(m: Int, key: Int) { io.post { send(1, byteArrayOf(m.toByte(), 0, key.toByte(), 0, 0, 0, 0, 0)) } }
     fun toggleMod(bit: Int) { mods = mods xor bit; kb(mods, 0) }
     fun keyDown(usage: Int) { kb(mods, usage) }
+    fun combo(m: Int, usage: Int) { kb(m, usage); kb(0, 0) }
     fun keyUp() { val m = mods; kb(m, 0); if (m != 0) { mods = 0; kb(0, 0) } }
 
     // ---------- Mouse (state lives on the io thread) ----------

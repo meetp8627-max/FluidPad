@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "FluidPad"
+rootProject.name = "PadLink"
 include(":app")

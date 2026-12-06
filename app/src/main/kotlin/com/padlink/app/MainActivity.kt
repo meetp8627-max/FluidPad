@@ -1,4 +1,4 @@
-package com.fluidstuffs.padhid
+package com.padlink.app
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
             if (need.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) hid.start() else perms.launch(need)
         } else hid.start()
         setContent {
-            FluidPadApp(
+            PadLinkApp(
                 hid = hid,
                 landscape = landscape,
                 onLandscape = { applyLandscape(it) },

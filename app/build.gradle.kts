@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-    namespace = "com.fluidstuffs.padhid"
+    namespace = "com.padlink.app"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "com.fluidstuffs.padhid"
+        applicationId = "com.padlink.app"
         minSdk = 28          // BluetoothHidDevice needs API 28+
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "2.0"
     }
     buildTypes {
         release {
@@ -37,7 +37,6 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation)
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.2")   // HyperOS design system (Apache-2.0)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 }

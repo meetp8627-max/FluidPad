@@ -8,9 +8,9 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="FluidPad"
+        android:label="PadLink"
         android:allowBackup="false"
-        android:theme="@style/Theme.FluidPad">
+        android:theme="@style/Theme.PadLink">
         <activity
             android:name=".MainActivity"
             android:exported="true"
