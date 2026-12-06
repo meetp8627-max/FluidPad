@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -209,7 +208,9 @@ fun Key(
             .then(
                 if (raised) Modifier.drawBehind {
                     val o = shape.createOutline(this.size, layoutDirection, this)
-                    translate(top = 1.dp.toPx()) { drawOutline(o, Color.Black.copy(alpha = 0.5f)) }
+                    if (o is Outline.Generic) {
+                        translate(top = 1.dp.toPx()) { drawPath(o.path, Color.Black.copy(alpha = 0.5f)) }
+                    }
                 } else Modifier
             )
             .background(fill, shape)
