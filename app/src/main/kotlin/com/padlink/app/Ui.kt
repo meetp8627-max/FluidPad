@@ -53,7 +53,7 @@ fun PadLinkApp(hid: HidController, landscape: Boolean, onLandscape: (Boolean) ->
         if (landscape) {
             LandscapePad(hid) { onLandscape(false) }
         } else {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
                 ConnectionBar(hid) { sheet = true }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
@@ -61,6 +61,7 @@ fun PadLinkApp(hid: HidController, landscape: Boolean, onLandscape: (Boolean) ->
                         1 -> KeyboardPage(hid)
                         2 -> GamepadPage(hid) { onLandscape(true) }
                         3 -> RemotePage(hid)
+                        4 -> DeckPage(hid)
                         else -> SettingsPage(hid)
                     }
                 }
@@ -95,8 +96,8 @@ fun ConnectionBar(hid: HidController, onClick: () -> Unit) {
 
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
-    val names = listOf("Trackpad", "Keyboard", "Gamepad", "Remote", "Settings")
-    val kinds = listOf(GlyphKind.Trackpad, GlyphKind.Keyboard, GlyphKind.Gamepad, GlyphKind.Remote, GlyphKind.Settings)
+    val names = listOf("Trackpad", "Keyboard", "Gamepad", "Remote", "Deck", "Settings")
+    val kinds = listOf(GlyphKind.Trackpad, GlyphKind.Keyboard, GlyphKind.Gamepad, GlyphKind.Remote, GlyphKind.Deck, GlyphKind.Settings)
     val pill = RoundedCornerShape(50)
     Row(
         Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)

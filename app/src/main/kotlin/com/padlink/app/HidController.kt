@@ -79,6 +79,8 @@ class HidController(private val ctx: Context) {
                     BluetoothProfile.STATE_CONNECTED -> {
                         host = device; hostAddress = device.address; hostName = nameOf(device); connected = true
                         status = "Connected · ${nameOf(device)}"
+                        Prefs.currentHost = device.address
+                        Prefs.hostOs = Prefs.osFor(device.address) ?: Prefs.guessOs(nameOf(device)) ?: Prefs.hostOs
                         Prefs.lastHost = device.address; Prefs.save()
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
@@ -122,6 +124,7 @@ class HidController(private val ctx: Context) {
     fun keyDownWith(extra: Int, usage: Int) { kb(mods or extra, usage) }
     fun combo(m: Int, usage: Int) { kb(m, usage); kb(0, 0) }
     fun holdCtrl(on: Boolean) { kb(if (on) 0x01 else 0, 0) }
+    fun holdMod(mask: Int, on: Boolean) { kb(if (on) mask else 0, 0) }
     fun keyUp() { val m = mods; kb(m, 0); if (m != 0) { mods = 0; kb(0, 0) } }
 
     // ---------- Media keys (report ID 4) ----------
@@ -151,6 +154,8 @@ class HidController(private val ctx: Context) {
         if (q >= 0) return shift or symUsage[q]
         return -1
     }
+
+    fun canType(c: Char): Boolean = charKey(c) >= 0
 
     fun typeText(text: String) {
         val keys = ArrayList<Int>()

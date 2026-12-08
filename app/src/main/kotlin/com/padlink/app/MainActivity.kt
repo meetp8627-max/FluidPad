@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -48,6 +49,24 @@ class MainActivity : ComponentActivity() {
         } else {
             c.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    /** Volume buttons as slide controls (only while the Remote tab is open). */
+    private fun volumeSlides(keyCode: Int): Boolean =
+        Prefs.volumeKeys && Prefs.remoteVisible && hid.connected &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeSlides(keyCode)) {
+            if (event.repeatCount == 0) hid.combo(0, if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 0x50 else 0x4F)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (volumeSlides(keyCode)) return true
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -1,6 +1,7 @@
 package com.padlink.app
 
 import android.view.HapticFeedbackConstants
+import android.view.SoundEffectConstants
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,7 +129,7 @@ private fun continuousPath(w: Float, h: Float, r: Float): Path {
 }
 
 // ============================================================ glyphs (SF-Symbols-style, drawn in code)
-enum class GlyphKind { Trackpad, Keyboard, Gamepad, Remote, Settings, Bluetooth, Check }
+enum class GlyphKind { Trackpad, Keyboard, Gamepad, Remote, Deck, Settings, Bluetooth, Check }
 
 @Composable
 fun Glyph(kind: GlyphKind, color: Color, box: Dp) {
@@ -159,6 +161,11 @@ fun Glyph(kind: GlyphKind, color: Color, box: Dp) {
                 drawCircle(color, 0.9f * u, Offset(14f * u, 13f * u))
                 drawCircle(color, 0.9f * u, Offset(12f * u, 16.5f * u))
             }
+            GlyphKind.Deck -> {
+                for (r in 0..1) for (c in 0..1) {
+                    drawRoundRect(color = color, topLeft = Offset((3.5f + c * 9.5f) * u, (3.5f + r * 9.5f) * u), size = Size(8f * u, 8f * u), cornerRadius = CornerRadius(2.2f * u), style = sw)
+                }
+            }
             GlyphKind.Settings -> {
                 drawLine(color, Offset(4f * u, 7f * u), Offset(20f * u, 7f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
                 drawLine(color, Offset(4f * u, 12f * u), Offset(20f * u, 12f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
@@ -183,7 +190,7 @@ fun Glyph(kind: GlyphKind, color: Color, box: Dp) {
 }
 
 // ============================================================ keys / buttons
-enum class KeyStyle { Letter, Function, Glass, Card }
+enum class KeyStyle { Letter, Function, Glass, Card, Primary }
 
 @Composable
 fun Key(
@@ -194,6 +201,7 @@ fun Key(
     fontSize: TextUnit = 20.sp,
     weight: FontWeight = FontWeight.Normal,
     active: Boolean = false,
+    sub: String? = null,
     onDown: () -> Unit,
     onUp: () -> Unit = {},
 ) {
@@ -206,8 +214,9 @@ fun Key(
         KeyStyle.Function -> if (active) Ios.label else if (pressed) Ios.keyLetter else Ios.keyFn
         KeyStyle.Glass -> if (active) Ios.blue.copy(alpha = 0.55f) else Ios.glass(pressed)
         KeyStyle.Card -> if (pressed || active) Ios.cardPressed else Ios.grouped
+        KeyStyle.Primary -> if (pressed) Ios.blue.copy(alpha = 0.7f) else Ios.blue
     }
-    val ink = if (active && (style == KeyStyle.Letter || style == KeyStyle.Function)) Ios.onLabel else Ios.label
+    val ink = if (style == KeyStyle.Primary) Color.White else if (active && (style == KeyStyle.Letter || style == KeyStyle.Function)) Ios.onLabel else Ios.label
     val raised = style == KeyStyle.Letter || style == KeyStyle.Function
     Box(
         modifier
@@ -225,6 +234,7 @@ fun Key(
                 detectTapGestures(onPress = {
                     pressed = true
                     if (Prefs.haptics) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    if (Prefs.clickSound && (style == KeyStyle.Letter || style == KeyStyle.Function)) view.playSoundEffect(SoundEffectConstants.CLICK)
                     down()
                     tryAwaitRelease()
                     pressed = false
@@ -232,16 +242,54 @@ fun Key(
                 })
             },
         contentAlignment = Alignment.Center,
-    ) { Label(label, size = fontSize, weight = weight, color = ink, spacing = 0.sp) }
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Label(label, size = fontSize, weight = weight, color = ink, spacing = 0.sp, align = TextAlign.Center)
+            if (sub != null) Label(sub, size = 11.sp, color = if (style == KeyStyle.Primary) Color(0xCCFFFFFF) else Ios.secondary, spacing = 0.sp, align = TextAlign.Center)
+        }
+    }
 }
 
 @Composable
-fun TintedButton(text: String, onClick: () -> Unit) {
+fun TintedButton(text: String, onClick: () -> Unit, color: Color = Ios.blue) {
+    val click by rememberUpdatedState(onClick)
     Box(
-        Modifier.background(Ios.blue.copy(alpha = 0.18f), RoundedCornerShape(50))
-            .pointerInput(Unit) { detectTapGestures { onClick() } }
+        Modifier.background(color.copy(alpha = 0.18f), RoundedCornerShape(50))
+            .pointerInput(Unit) { detectTapGestures { click() } }
             .padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Label(text, size = 15.sp, weight = FontWeight.SemiBold, color = Ios.blue, spacing = 0.sp) }
+    ) { Label(text, size = 15.sp, weight = FontWeight.SemiBold, color = color, spacing = 0.sp) }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, compact: Boolean = false, onClick: () -> Unit) {
+    val click by rememberUpdatedState(onClick)
+    Box(
+        modifier
+            .background(if (selected) Ios.blue else Ios.fill, RoundedCornerShape(50))
+            .pointerInput(Unit) { detectTapGestures { click() } }
+            .padding(horizontal = if (compact) 6.dp else 14.dp, vertical = if (compact) 8.dp else 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Label(text, size = if (compact) 13.sp else 14.sp, weight = FontWeight.Medium, color = if (selected) Color.White else Ios.label, spacing = 0.sp, align = TextAlign.Center)
+    }
+}
+
+@Composable
+fun IosTextField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, singleLine: Boolean = true) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = singleLine,
+        textStyle = TextStyle(color = Ios.label, fontSize = 17.sp, fontFamily = Sf),
+        cursorBrush = SolidColor(Ios.blue),
+        modifier = modifier,
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Label(placeholder, color = Ios.tertiary, maxLines = 2)
+                inner()
+            }
+        },
+    )
 }
 
 // ============================================================ iOS controls

@@ -152,35 +152,80 @@ fun PadMotion(hid: HidController) {
 }
 
 @Composable
+fun BoxScope.ProfileSheet(visible: Boolean, onClose: () -> Unit) {
+    IosSheet(visible, onClose) {
+        var name by remember { mutableStateOf("") }
+        val all = Prefs.allProfiles()
+        Label("Profiles", size = 28.sp, weight = FontWeight.Bold, spacing = 0.3.sp, family = SfDisplay)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().background(Ios.row, Continuous(18.dp))) {
+            all.forEachIndexed { i, p ->
+                ListRow(p.name, detail = if (p.builtIn) "Preset" else "", checked = p.name == Prefs.activeProfile, separator = i < all.size - 1) {
+                    Prefs.applyProfile(p); onClose()
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Label("SAVE CURRENT SETTINGS AS", Modifier.padding(start = 16.dp, bottom = 8.dp), size = 13.sp, color = Ios.secondary, spacing = 0.2.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).background(Ios.row, Continuous(14.dp)).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                IosTextField(name, { name = it }, "Game or profile name")
+            }
+            Key("Save", Modifier.size(width = 84.dp, height = 50.dp), KeyStyle.Primary, Continuous(14.dp), 16.sp, FontWeight.SemiBold,
+                onDown = { if (name.isNotBlank()) { Prefs.saveProfile(name.trim()); name = ""; onClose() } })
+        }
+        val cur = all.firstOrNull { it.name == Prefs.activeProfile }
+        if (cur != null && !cur.builtIn) {
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth().background(Ios.row, Continuous(18.dp))) {
+                ListRow("Delete \"${cur.name}\"", titleColor = Color(0xFFFF453A), separator = false) { Prefs.deleteProfile(cur.name); onClose() }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
 fun GamepadPage(hid: HidController, onLandscape: () -> Unit) {
     PadMotion(hid)
+    var sheet by remember { mutableStateOf(false) }
     val style = Prefs.gamepadStyle
     val s = Prefs.buttonScale
     val pill = RoundedCornerShape(50)
     val c = centerLabels(style)
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            Key("Tilt", Modifier.size(width = 64.dp, height = 32.dp), KeyStyle.Glass, pill, 14.sp, FontWeight.Medium,
-                active = Prefs.tiltSteer, onDown = { Prefs.tiltSteer = !Prefs.tiltSteer })
-            TintedButton("Landscape", onLandscape)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Chip("Profile: ${Prefs.activeProfile}  ⌄", false) { sheet = true }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Key("Tilt", Modifier.size(width = 60.dp, height = 32.dp), KeyStyle.Glass, pill, 14.sp, FontWeight.Medium,
+                        active = Prefs.tiltSteer, onDown = { Prefs.tiltSteer = !Prefs.tiltSteer })
+                    TintedButton("Landscape", onLandscape)
+                }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Shoulders(hid, true, style, 64.dp, 42.dp)
+                    Stick(128.dp) { x, y -> hid.padStick(true, x, y) }
+                    DPad(hid, 50.dp * s)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Key(c[0], Modifier.size(width = 58.dp, height = 34.dp), KeyStyle.Glass, pill, 13.sp, FontWeight.Medium, onDown = { hid.padButton(6, true) }, onUp = { hid.padButton(6, false) })
+                    Spacer(Modifier.height(10.dp))
+                    Key(c[1], Modifier.size(width = 58.dp, height = 34.dp), KeyStyle.Glass, pill, 13.sp, FontWeight.Medium, onDown = { hid.padButton(7, true) }, onUp = { hid.padButton(7, false) })
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Shoulders(hid, false, style, 64.dp, 42.dp)
+                    FaceButtons(hid, 50.dp * s, style)
+                    Stick(128.dp) { x, y -> hid.padStick(false, x, y) }
+                }
+            }
         }
-        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                Shoulders(hid, true, style, 64.dp, 42.dp)
-                Stick(128.dp) { x, y -> hid.padStick(true, x, y) }
-                DPad(hid, 50.dp * s)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Key(c[0], Modifier.size(width = 58.dp, height = 34.dp), KeyStyle.Glass, pill, 13.sp, FontWeight.Medium, onDown = { hid.padButton(6, true) }, onUp = { hid.padButton(6, false) })
-                Spacer(Modifier.height(10.dp))
-                Key(c[1], Modifier.size(width = 58.dp, height = 34.dp), KeyStyle.Glass, pill, 13.sp, FontWeight.Medium, onDown = { hid.padButton(7, true) }, onUp = { hid.padButton(7, false) })
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                Shoulders(hid, false, style, 64.dp, 42.dp)
-                FaceButtons(hid, 50.dp * s, style)
-                Stick(128.dp) { x, y -> hid.padStick(false, x, y) }
-            }
-        }
+        ProfileSheet(sheet) { sheet = false }
     }
 }
 

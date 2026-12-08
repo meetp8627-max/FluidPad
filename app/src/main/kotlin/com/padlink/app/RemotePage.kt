@@ -29,6 +29,7 @@ private fun SectionTitle(text: String) {
 fun RemotePage(hid: HidController) {
     val ctx = LocalContext.current
     val gyro = remember { hasGyro(ctx) }
+    DisposableEffect(Unit) { Prefs.remoteVisible = true; onDispose { Prefs.remoteVisible = false } }
     var air by remember { mutableStateOf(false) }
     val rem = remember { FloatArray(2) }
     val neutral = remember { FloatArray(2) }
@@ -64,6 +65,11 @@ fun RemotePage(hid: HidController) {
 
     val card = Continuous(24.dp)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        SettingGroup(footer = "Volume up = previous slide, volume down = next. Works while this tab is open and the screen is on.") {
+            SettingRow("Volume buttons change slides", null, separator = false) {
+                IosSwitch(Prefs.volumeKeys) { Prefs.volumeKeys = it; Prefs.save() }
+            }
+        }
         SectionTitle("Presentation")
         Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Key("‹  Previous", Modifier.weight(1f).fillMaxHeight(), KeyStyle.Card, card, 19.sp, FontWeight.Medium,

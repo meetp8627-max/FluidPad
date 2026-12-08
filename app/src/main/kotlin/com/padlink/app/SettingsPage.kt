@@ -52,7 +52,11 @@ fun SettingsPage(hid: HidController) {
             Box(Modifier.padding(12.dp)) { Segmented(listOf("System", "Dark", "Light"), Prefs.appearance) { Prefs.appearance = it; Prefs.save() } }
         }
 
-        SettingGroup("Trackpad", footer = "Three-finger swipes send Windows shortcuts: up = Task View, down = Show Desktop, left or right = switch desktops. Pinch zooms with Ctrl + scroll.") {
+        SettingGroup("Host computer", footer = "Sets shortcuts and three-finger gestures for the device you control. PadLink remembers it for each device.") {
+            Box(Modifier.padding(12.dp)) { Segmented(OS_NAMES, Prefs.hostOs) { Prefs.setOs(it) } }
+        }
+
+        SettingGroup("Trackpad", footer = "Three-finger swipes use the shortcuts of the selected host. Pinch zooms with Ctrl + scroll (Cmd on a Mac).") {
             SliderRow("Pointer speed", fmt(Prefs.pointerSpeed), Prefs.pointerSpeed, 0.8f..3.5f) { Prefs.pointerSpeed = it }
             SwitchRow("Pointer acceleration", Prefs.accel) { Prefs.accel = it }
             SwitchRow("Natural scrolling", Prefs.naturalScroll) { Prefs.naturalScroll = it }
@@ -63,6 +67,7 @@ fun SettingsPage(hid: HidController) {
 
         SettingGroup("Feel") {
             SwitchRow("Haptic feedback", Prefs.haptics) { Prefs.haptics = it }
+            SwitchRow("Key click sounds", Prefs.clickSound, "Uses your phone's touch sounds") { Prefs.clickSound = it }
             SwitchRow("Keep screen on", Prefs.keepAwake, separator = false) { Prefs.keepAwake = it }
         }
 
@@ -97,7 +102,7 @@ fun SettingsPage(hid: HidController) {
         }
 
         SettingGroup("About", footer = "Typeface: Inter, © The Inter Project Authors, SIL Open Font License.") {
-            SettingRow("PadLink", "Trackpad, keyboard, gamepad and remote over Bluetooth", separator = false) { Label("2.1", color = Ios.secondary) }
+            SettingRow("PadLink", "Trackpad, keyboard, gamepad and remote over Bluetooth", separator = false) { Label("2.2", color = Ios.secondary) }
         }
         Spacer(Modifier.height(8.dp))
     }

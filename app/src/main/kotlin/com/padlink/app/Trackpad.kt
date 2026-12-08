@@ -69,7 +69,7 @@ fun TouchSurface(hid: HidController, modifier: Modifier, label: String) {
                                 pinchAcc += dd / 22f
                                 val k = pinchAcc.toInt()
                                 if (k != 0) {
-                                    if (!ctrlHeld) { hid.holdCtrl(true); ctrlHeld = true }
+                                    if (!ctrlHeld) { hid.holdMod(zoomMod(Prefs.hostOs), true); ctrlHeld = true }
                                     hid.mouseMove(0, 0, k); pinchAcc -= k
                                 }
                             } else {
@@ -89,7 +89,7 @@ fun TouchSurface(hid: HidController, modifier: Modifier, label: String) {
                         }
                         for (c in ev.changes) c.consume()
                     } while (ev.changes.any { it.pressed })
-                    if (ctrlHeld) hid.holdCtrl(false)
+                    if (ctrlHeld) hid.holdMod(0, false)
                     if (dragging) {
                         hid.mouseButton(1, false)
                         lastTapEnd = 0L
@@ -97,11 +97,9 @@ fun TouchSurface(hid: HidController, modifier: Modifier, label: String) {
                         val quick = System.currentTimeMillis() - t0 < 260
                         if (maxFingers >= 3) {
                             if (abs(cx) > swipeMin || abs(cy) > swipeMin) {
-                                if (abs(cx) > abs(cy)) {
-                                    if (cx > 0) hid.combo(0x09, 0x4F) else hid.combo(0x09, 0x50)   // Ctrl+Win+Right / Left
-                                } else {
-                                    if (cy < 0) hid.combo(0x08, 0x2B) else hid.combo(0x08, 0x07)   // Win+Tab / Win+D
-                                }
+                                val dir = if (abs(cx) > abs(cy)) (if (cx > 0) 1 else 0) else (if (cy < 0) 2 else 3)
+                                val act = swipeAction(Prefs.hostOs, dir)
+                                hid.combo(act[0], act[1])
                             } else if (moved < 24f && quick) hid.click(4)                          // middle click
                         } else if (maxFingers == 2) {
                             if (moved < 24f && quick) hid.click(2)                                 // right click
